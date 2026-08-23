@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use App\Services\WhatsappService;
 
 class OtpResetController extends Controller
 {
@@ -73,7 +74,7 @@ class OtpResetController extends Controller
         } else {
             return response()->json([
                 'success' => false, 
-                'message' => 'Gagal mengirim WA. Cek server.'
+                'message' => 'Gagal mengirim WA. Cek konfigurasi Fonnte.'
                 ], 500);
         }
     }
@@ -114,23 +115,13 @@ class OtpResetController extends Controller
         }
     }
 
-    // --- FUNGSI GOWA ---
+    // --- FUNGSI WHATSAPP ---
     private function sendWhatsappWithGowa($targetPhone, $otp, $userName)
     {
-        try {
-            $message = "Halo {$userName},\n\nKode OTP Reset Password: *{$otp}*\n\nJangan berikan ke siapapun.";
-            
-            $response = Http::timeout(10)
-                ->withHeaders(['X-Device-ID' => 'my-wa'])
-                ->post('http://localhost:3000/send/message', [
-                    'phone'   => $targetPhone, 
-                    'message' => $message
-                ]);
-                
-            return $response->successful();
-        } catch (\Exception $e) {
-            \Log::error("Gowa Error: " . $e->getMessage());
-            return false;
-        }
+        $message = "Halo {$userName},\n\nKode OTP Reset Password: *{$otp}*\n\nJangan berikan ke siapapun.";
+
+        return app(WhatsappService::class)->send($targetPhone, $message, [
+            'feature' => 'reset_password_otp',
+        ]);
     }
 }

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class keranjang extends Model
+class Keranjang extends Model
 {
     use HasFactory;
 
@@ -17,10 +17,16 @@ class keranjang extends Model
         'jumlah'
     ];
 
+    protected $casts = [
+        'user_id' => 'integer',
+        'produk_id' => 'integer',
+        'jumlah' => 'integer',
+    ];
+
     // Relasi ke Produk
     public function produk()
     {
-        return $this->belongsTo(produk::class, 'produk_id');
+        return $this->belongsTo(Produk::class, 'produk_id');
     }
 
     // Relasi ke User

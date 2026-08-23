@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\keranjang;
-use App\Models\produk;
+use App\Models\Keranjang;
+use App\Models\Produk;
 
-class keranjangController extends Controller
+class KeranjangController extends Controller
 {
 
     /**
@@ -21,7 +21,7 @@ class keranjangController extends Controller
     //--- Tampilkan Isi Keranjang ---
     public function index(Request $request)
     {
-        $keranjangItems = keranjang::where('user_id', $request->user()->id)
+        $keranjangItems = Keranjang::where('user_id', $request->user()->id)
                     ->with('produk') 
                     ->latest()
                     ->get();
@@ -58,7 +58,7 @@ class keranjangController extends Controller
         ]);
 
         $user = $request->user();
-        $produk = produk::find($request->produk_id);
+        $produk = Produk::find($request->produk_id);
 
         // Cek stok
         if ($produk->stok_barang < $request->jumlah) {
@@ -66,7 +66,7 @@ class keranjangController extends Controller
         }
 
         // Cek apakah barang sudah ada di keranjang user?
-        $existingItem = keranjang::where('user_id', $user->id)
+        $existingItem = Keranjang::where('user_id', $user->id)
                         ->where('produk_id', $request->produk_id)
                         ->first();
 
@@ -77,7 +77,7 @@ class keranjangController extends Controller
         } else {
             
             // Jika belum ada, buat baru
-            keranjang::create([
+            Keranjang::create([
                 'user_id'   => $user->id,
                 'produk_id' => $request->produk_id,
                 'jumlah'    => $request->jumlah
@@ -91,9 +91,9 @@ class keranjangController extends Controller
     public function update(Request $request, $id)
     {
         // Cari Item id
-        $item = keranjang::find($id);
+        $item = Keranjang::find($id);
         //Check Kepemilikan
-        if (!$item || $item->user_id !== $request->user()->id) {
+        if (!$item || (int) $item->user_id !== (int) $request->user()->id) {
             return response()->json(['message' => 'Item tidak ditemukan'], 404);
         }
 
@@ -113,7 +113,7 @@ class keranjangController extends Controller
     //--- Hapus Dari Keranjang ---
     public function destroy(Request $request, $id)
     {
-        $item = keranjang::where('id', $id)->where('user_id', $request->user()->id)->first();
+        $item = Keranjang::where('id', $id)->where('user_id', $request->user()->id)->first();
         
         if ($item) {
             $item->delete();

@@ -6,6 +6,7 @@ import iconHome from './asset/home.png';
 import keranjangKosongImg from './asset/keranjangkosong.png';
 
 const CART_ITEMS_PER_PAGE = 5;
+const PAYMENT_BY_AGREEMENT = 'Kesepakatan pembeli dan penjual';
 
 export default function Keranjang() { 
     const [keranjangItems, setKeranjangItems] = useState([]);
@@ -24,9 +25,7 @@ export default function Keranjang() {
     const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
     const [checkoutForm, setCheckoutForm] = useState({
         telepon: '',
-        alamat: '',
-        // waktu_kirim dihapus dari state form karena otomatis
-        metode_pembayaran: 'COD'
+        alamat: ''
     });
 
     const [customAlert, setCustomAlert] = useState({
@@ -61,7 +60,7 @@ export default function Keranjang() {
         // 2. FETCH DATA USER TERBARU (Agar data profil selalu update)
         const fetchUserData = async () => {
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/user', {
+                const response = await fetch('/api/user', {
                     headers: { Authorization: `Bearer ${token}`, 'Accept': 'application/json' }
                 });
                 const data = await response.json();
@@ -99,7 +98,7 @@ export default function Keranjang() {
     const fetchKeranjang = async () => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/keranjang', {
+            const response = await fetch('/api/keranjang', {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const data = await response.json();
@@ -120,14 +119,14 @@ export default function Keranjang() {
         
         // 1. Cek jika foto berupa Array (Format Baru - Banyak Foto)
         if (Array.isArray(produk.foto_barang) && produk.foto_barang.length > 0) {
-            return `http://127.0.0.1:8000/storage/${produk.foto_barang[0]}`;
+            return `/storage/${produk.foto_barang[0]}`;
         }
         
         // 2. Cek jika foto berupa String (Format Lama - Satu Foto)
         if (typeof produk.foto_barang === 'string' && produk.foto_barang) {
             return produk.foto_barang.startsWith('http') 
                 ? produk.foto_barang 
-                : `http://127.0.0.1:8000/storage/${produk.foto_barang}`;
+                : `/storage/${produk.foto_barang}`;
         }
         
         // 3. Default
@@ -174,7 +173,7 @@ export default function Keranjang() {
 
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/keranjang/${id}`, {
+            const response = await fetch(`/api/keranjang/${id}`, {
                 method: 'PUT',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -197,7 +196,7 @@ export default function Keranjang() {
 
         const token = localStorage.getItem('token');
         try {
-            await fetch(`http://127.0.0.1:8000/api/keranjang/${id}`, {
+            await fetch(`/api/keranjang/${id}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -211,7 +210,7 @@ export default function Keranjang() {
             if (user.profile_photo.startsWith('http')) {
                 return user.profile_photo;
             }
-            return `http://127.0.0.1:8000/storage/${user.profile_photo}`;
+            return `/storage/${user.profile_photo}`;
         }
         return null;
     };
@@ -276,10 +275,10 @@ export default function Keranjang() {
                 // Gunakan waktu lokal yang sudah diformat
                 waktu_pengiriman: formattedTime, 
                 
-                metode_pembayaran: checkoutForm.metode_pembayaran
+                metode_pembayaran: PAYMENT_BY_AGREEMENT
             };
 
-            const response = await fetch('http://127.0.0.1:8000/api/orders', {
+            const response = await fetch('/api/orders', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -296,7 +295,7 @@ export default function Keranjang() {
                 
                 // Hapus item di background
                 for (const itemId of selectedItems) {
-                    await fetch(`http://127.0.0.1:8000/api/keranjang/${itemId}`, {
+                    await fetch(`/api/keranjang/${itemId}`, {
                         method: 'DELETE', headers: { Authorization: `Bearer ${token}` }
                     });
                 }
@@ -625,19 +624,6 @@ export default function Keranjang() {
                                 ></textarea>
                             </div>
 
-                            {/* Baris 3: Pembayaran (Waktu Kirim DIHAPUS, Pembayaran jadi Full Width) */}
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Pembayaran</label>
-                                <select 
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none transition"
-                                    value={checkoutForm.metode_pembayaran}
-                                    onChange={(e) => setCheckoutForm({...checkoutForm, metode_pembayaran: e.target.value})}
-                                >
-                                    <option value="COD">COD </option>
-                                    <option value="Transfer">Transfer Bank</option>
-                                    <option value="E-Wallet">E-Wallet</option>
-                                </select>
-                            </div>
                         </div>
 
                         {/* Footer */}

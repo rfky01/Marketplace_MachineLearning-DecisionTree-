@@ -22,10 +22,11 @@ class ProdukController extends Controller
      * @OA\MediaType(
      * mediaType="multipart/form-data",
      * @OA\Schema(
-     * required={"nama_barang", "harga_barang", "stok_barang", "deskripsi", "foto_barang[]"},
+     * required={"nama_barang", "harga_barang", "stok_barang", "kategori_cadangan", "deskripsi", "foto_barang[]"},
      * @OA\Property(property="nama_barang", type="string", example="Laptop Asus"),
      * @OA\Property(property="harga_barang", type="integer", example=5000000),
      * @OA\Property(property="stok_barang", type="integer", example=10),
+     * @OA\Property(property="kategori_cadangan", type="string", example="kerajinan"),
      * @OA\Property(property="deskripsi", type="string", example="Produk akan diklasifikasikan otomatis oleh Decision Tree"),
      * @OA\Property(
      * property="foto_barang[]",
@@ -93,16 +94,100 @@ class ProdukController extends Controller
         ]);
     }
 
+    private function normalizeCategory(?string $category): ?string
+    {
+        $category = strtolower(trim((string) $category));
+
+        return $category !== '' ? $category : null;
+    }
+
+    private function resolveKategoriProduk(Request $request, ?string $defaultFallback = null): array
+    {
+        $kategoriValid = config('product_categories');
+        $kategoriCadangan = $this->normalizeCategory($request->input('kategori_cadangan', $defaultFallback));
+
+        if (!$kategoriCadangan || !in_array($kategoriCadangan, $kategoriValid, true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'kategori_cadangan' => 'Kategori cadangan wajib dipilih.',
+            ]);
+        }
+
+        $result = [
+            'kategori' => $kategoriCadangan,
+            'kategori_cadangan' => $kategoriCadangan,
+            'kategori_prediksi' => null,
+            'sumber' => 'kategori_cadangan',
+            'used_fallback' => true,
+            'fallback_reason' => 'Kategori cadangan dipakai sebagai pengaman.',
+            'ml_response' => null,
+            'ml_error' => null,
+        ];
+
+        try {
+            $mlResponse = Http::timeout(15)->post(config('services.ml_api.url'), [
+                'nama_produk' => $request->nama_barang,
+                'deskripsi_produk' => $request->deskripsi,
+            ]);
+
+            if (!$mlResponse->successful()) {
+                $result['fallback_reason'] = 'Python API Decision Tree belum memberi respons sukses.';
+                $result['ml_error'] = $mlResponse->body();
+
+                return $result;
+            }
+
+            $mlJson = $mlResponse->json();
+            if (!is_array($mlJson)) {
+                $result['fallback_reason'] = 'Respons Python API Decision Tree tidak valid.';
+                $result['ml_error'] = $mlResponse->body();
+
+                return $result;
+            }
+
+            $kategoriPrediksi = $this->normalizeCategory($mlJson['kategori'] ?? null);
+
+            $result['ml_response'] = $mlJson;
+            $result['kategori_prediksi'] = $kategoriPrediksi;
+
+            if (!$kategoriPrediksi || !in_array($kategoriPrediksi, $kategoriValid, true)) {
+                $result['fallback_reason'] = 'Kategori hasil prediksi tidak valid.';
+
+                return $result;
+            }
+
+            $butuhKategoriCadangan = (bool) ($mlJson['butuh_kategori_cadangan'] ?? false);
+
+            if ($butuhKategoriCadangan) {
+                $result['sumber'] = 'kategori_cadangan_model_lemah';
+                $result['fallback_reason'] = $mlJson['alasan_kategori_cadangan'] ?? 'Model kurang yakin terhadap kategori produk.';
+
+                return $result;
+            }
+
+            $result['kategori'] = $kategoriPrediksi;
+            $result['sumber'] = $mlJson['sumber_prediksi'] ?? 'decision_tree';
+            $result['used_fallback'] = false;
+            $result['fallback_reason'] = null;
+
+            return $result;
+        } catch (\Throwable $e) {
+            $result['fallback_reason'] = 'Laravel gagal terhubung ke Python API Decision Tree.';
+            $result['ml_error'] = $e->getMessage();
+
+            return $result;
+        }
+    }
+
     // 3. UPLOAD BARANG BARU (Khusus Penjual)
     public function store(Request $request)
-{
+    {
         // Validasi input produk
-        // Kategori tidak lagi divalidasi dari input frontend,
-        // karena kategori akan dihasilkan otomatis oleh model Decision Tree.
+        // Kategori cadangan dipilih user, lalu kategori final tetap diusahakan dari model Decision Tree.
         $validator = Validator::make($request->all(), [
             'nama_barang'   => 'required|string',
             'harga_barang'  => 'required|numeric',
             'stok_barang'   => 'required|integer',
+            'kategori_cadangan' => 'required|string|in:' . implode(',', config('product_categories')),
             'deskripsi'     => 'required|string',
             'foto_barang'   => 'required',
             'foto_barang.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048'
@@ -112,40 +197,8 @@ class ProdukController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        // Mengirim nama produk dan deskripsi ke Python API Decision Tree
-        try {
-            $mlResponse = Http::timeout(15)->post(config('services.ml_api.url'), [
-                'nama_produk' => $request->nama_barang,
-                'deskripsi_produk' => $request->deskripsi,
-            ]);
-
-            if (!$mlResponse->successful()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal mendapatkan hasil klasifikasi dari Python API.',
-                    'error' => $mlResponse->body()
-                ], 500);
-            }
-
-            $kategoriPrediksi = $mlResponse->json('kategori');
-
-            $kategoriValid = config('product_categories');
-
-            if (!$kategoriPrediksi || !in_array($kategoriPrediksi, $kategoriValid)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Kategori hasil prediksi tidak valid.',
-                    'kategori_diterima' => $kategoriPrediksi
-                ], 500);
-            }
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Laravel gagal terhubung ke Python API Decision Tree.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        $categoryInfo = $this->resolveKategoriProduk($request);
+        $kategoriPrediksi = $categoryInfo['kategori'];
 
         // Upload foto produk
         $fotoPaths = [];
@@ -173,9 +226,16 @@ class ProdukController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Barang berhasil diposting dengan kategori otomatis!',
+            'message' => $categoryInfo['used_fallback']
+                ? 'Barang berhasil diposting dengan kategori cadangan.'
+                : 'Barang berhasil diposting dengan kategori otomatis!',
             'kategori_otomatis' => $kategoriPrediksi,
-            'hasil_klasifikasi' => $mlResponse->json(),
+            'kategori_prediksi_model' => $categoryInfo['kategori_prediksi'],
+            'kategori_cadangan' => $categoryInfo['kategori_cadangan'],
+            'sumber_kategori' => $categoryInfo['sumber'],
+            'menggunakan_kategori_cadangan' => $categoryInfo['used_fallback'],
+            'alasan_kategori_cadangan' => $categoryInfo['fallback_reason'],
+            'hasil_klasifikasi' => $categoryInfo['ml_response'],
             'data' => $produk
         ], 201);
     }
@@ -205,17 +265,17 @@ class ProdukController extends Controller
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
 
-        if ($request->user()->id !== $produk->user_id) {
+        if ((int) $request->user()->id !== (int) $produk->user_id) {
             return response()->json(['message' => 'Anda dilarang mengedit barang orang lain'], 403);
         }
 
         // Validasi update produk
-        // Kategori tidak lagi divalidasi dari frontend,
-        // karena kategori akan diprediksi otomatis oleh model Decision Tree.
+        // Kategori cadangan opsional saat edit; jika kosong, kategori lama dipakai sebagai fallback.
         $validator = Validator::make($request->all(), [
             'nama_barang'   => 'required|string',
             'harga_barang'  => 'required|numeric',
             'stok_barang'   => 'required|integer',
+            'kategori_cadangan' => 'nullable|string|in:' . implode(',', config('product_categories')),
             'deskripsi'     => 'required|string',
             'foto_barang'   => 'nullable',
             'foto_barang.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
@@ -225,40 +285,8 @@ class ProdukController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        // Prediksi ulang kategori menggunakan Python API Decision Tree
-        try {
-            $mlResponse = Http::timeout(15)->post(config('services.ml_api.url'), [
-                'nama_produk' => $request->nama_barang,
-                'deskripsi_produk' => $request->deskripsi,
-            ]);
-
-            if (!$mlResponse->successful()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal mendapatkan hasil klasifikasi dari Python API.',
-                    'error' => $mlResponse->body()
-                ], 500);
-            }
-
-            $kategoriPrediksi = $mlResponse->json('kategori');
-
-            $kategoriValid = config('product_categories');
-
-            if (!$kategoriPrediksi || !in_array($kategoriPrediksi, $kategoriValid)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Kategori hasil prediksi tidak valid.',
-                    'kategori_diterima' => $kategoriPrediksi
-                ], 500);
-            }
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Laravel gagal terhubung ke Python API Decision Tree.',
-                'error' => $e->getMessage()
-            ], 500);
-        }
+        $categoryInfo = $this->resolveKategoriProduk($request, $produk->kategori);
+        $kategoriPrediksi = $categoryInfo['kategori'];
 
         // Data yang akan diupdate
         $dataToUpdate = [
@@ -293,9 +321,16 @@ class ProdukController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Produk berhasil diperbarui dengan kategori otomatis.',
+            'message' => $categoryInfo['used_fallback']
+                ? 'Produk berhasil diperbarui dengan kategori cadangan.'
+                : 'Produk berhasil diperbarui dengan kategori otomatis.',
             'kategori_otomatis' => $kategoriPrediksi,
-            'hasil_klasifikasi' => $mlResponse->json(),
+            'kategori_prediksi_model' => $categoryInfo['kategori_prediksi'],
+            'kategori_cadangan' => $categoryInfo['kategori_cadangan'],
+            'sumber_kategori' => $categoryInfo['sumber'],
+            'menggunakan_kategori_cadangan' => $categoryInfo['used_fallback'],
+            'alasan_kategori_cadangan' => $categoryInfo['fallback_reason'],
+            'hasil_klasifikasi' => $categoryInfo['ml_response'],
             'data' => $produk
         ]);
     }
@@ -309,7 +344,7 @@ class ProdukController extends Controller
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
 
-        if ($request->user()->id !== $produk->user_id) {
+        if ((int) $request->user()->id !== (int) $produk->user_id) {
             return response()->json(['message' => 'Anda dilarang menghapus barang orang lain'], 403);
         }
 

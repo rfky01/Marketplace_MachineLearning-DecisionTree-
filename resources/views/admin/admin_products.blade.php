@@ -346,6 +346,23 @@
                                 </span>
                             </div>
 
+                            @if(auth()->user()?->isSuperAdmin())
+                                <details class="mt-3 rounded-lg border border-red-100 bg-red-50/60 p-2">
+                                    <summary class="cursor-pointer text-xs font-extrabold text-red-700 hover:text-red-800">
+                                        Hapus Override
+                                    </summary>
+                                    <form method="POST" action="{{ route('admin.products.override-delete', $product->id) }}" class="mt-2 space-y-2">
+                                        @csrf
+                                        @method('DELETE')
+                                        <input type="hidden" name="redirect_to" value="{{ request()->fullUrl() }}">
+                                        <textarea name="override_reason" rows="2" required minlength="10" class="w-full rounded-lg border border-red-200 bg-white px-2 py-1.5 text-xs text-gray-700 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100" placeholder="Alasan hapus produk ini..."></textarea>
+                                        <button type="submit" class="w-full rounded-lg bg-red-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-red-700" onclick="return confirm('Yakin menghapus produk ini lewat override Super Admin? Produk akan hilang dari katalog, riwayat pesanan lama tetap disimpan.')">
+                                            Hapus Produk
+                                        </button>
+                                    </form>
+                                </details>
+                            @endif
+
                         </div>
 
                     </div>

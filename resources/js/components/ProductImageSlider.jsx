@@ -15,7 +15,7 @@ export default function ProductImageSlider({ images, alt, detailUrl }) {
     const getImageUrl = (path) => {
         if (!path) return "https://via.placeholder.com/150";
         if (path.startsWith('http')) return path;
-        return `http://127.0.0.1:8000/storage/${path}`;
+        return `/storage/${path}`;
     };
 
     const goToImage = (index, event) => {

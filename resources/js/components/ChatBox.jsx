@@ -6,7 +6,14 @@ export default function ChatBox({ isOpen, onClose, receiverId, receiverName }) {
     const [newMessage, setNewMessage] = useState('');
     const [showEmoji, setShowEmoji] = useState(false); // <--- STATE UTK EMOJI
     const messagesEndRef = useRef(null);
-    const [user, setUser] = useState(JSON.parse(localStorage.getItem('user')) || {});
+    const [user, setUser] = useState(() => {
+        try {
+            const storedUser = JSON.parse(localStorage.getItem('user')) || {};
+            return storedUser.user || storedUser.data || storedUser;
+        } catch (error) {
+            return {};
+        }
+    });
 
     // Scroll otomatis ke bawah
     const scrollToBottom = () => {
@@ -15,6 +22,7 @@ export default function ChatBox({ isOpen, onClose, receiverId, receiverName }) {
 
     useEffect(() => {
         if (isOpen && receiverId) {
+            refreshCurrentUser();
             fetchMessages();
             const interval = setInterval(fetchMessages, 3000);
             return () => clearInterval(interval);
@@ -28,7 +36,7 @@ export default function ChatBox({ isOpen, onClose, receiverId, receiverName }) {
     const fetchMessages = async () => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/chat/${receiverId}`, {
+            const response = await fetch(`/api/chat/${receiverId}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const data = await response.json();
@@ -40,13 +48,43 @@ export default function ChatBox({ isOpen, onClose, receiverId, receiverName }) {
         }
     };
 
+    const refreshCurrentUser = async () => {
+        const token = localStorage.getItem('token');
+        const storedUser = localStorage.getItem('user');
+
+        if (storedUser) {
+            try {
+                const parsedUser = JSON.parse(storedUser);
+                setUser(parsedUser.user || parsedUser.data || parsedUser);
+            } catch (error) {
+                console.error("Gagal membaca data user lokal", error);
+            }
+        }
+
+        if (!token) return;
+
+        try {
+            const response = await fetch('/api/user', {
+                headers: { Authorization: `Bearer ${token}`, 'Accept': 'application/json' }
+            });
+            const data = await response.json();
+            if (response.ok) {
+                const userData = data.user || data.data || data;
+                setUser(userData);
+                localStorage.setItem('user', JSON.stringify(userData));
+            }
+        } catch (error) {
+            console.error("Gagal refresh user chat", error);
+        }
+    };
+
     const handleSendMessage = async (e) => {
         e.preventDefault();
         if (!newMessage.trim()) return;
 
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/chat', {
+            const response = await fetch('/api/chat', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -99,7 +137,8 @@ export default function ChatBox({ isOpen, onClose, receiverId, receiverName }) {
                         <p className="text-center text-gray-400 text-xs mt-10">Belum ada percakapan. Sapa dia! 👋</p>
                     ) : (
                         messages.map((msg) => {
-                            const isMe = msg.sender_id === user.id;
+                            const currentUserId = user?.id || user?.user?.id || user?.data?.id;
+                            const isMe = String(msg.sender_id) === String(currentUserId);
                             return (
                                 <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                                     <div className={`max-w-[75%] px-4 py-2 rounded-xl text-sm shadow-sm ${

@@ -7,14 +7,16 @@ use Illuminate\Http\Request;
 use App\Models\Pesanan;
 use App\Models\DetailPesanan;
 use Illuminate\Validation\Rule;
-use App\Models\produk;
+use App\Models\Produk;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use App\Services\WhatsappService;
 
 class OrderController extends Controller
 {
+    private const PAYMENT_BY_AGREEMENT = 'Kesepakatan pembeli dan penjual';
 
 /**
      * @OA\Post(
@@ -25,9 +27,9 @@ class OrderController extends Controller
      * @OA\RequestBody(
      * required=true,
      * @OA\JsonContent(
-     * required={"alamat_pengiriman", "metode_pembayaran"},
+     * required={"alamat_pengiriman"},
      * @OA\Property(property="alamat_pengiriman", type="string", example="Jl. Mawar No 10"),
-     * @OA\Property(property="metode_pembayaran", type="string", example="transfer_bank"),
+     * @OA\Property(property="metode_pembayaran", type="string", example="Kesepakatan pembeli dan penjual"),
      * @OA\Property(property="catatan", type="string", example="Tolong packing kayu")
      * )
      * ),
@@ -46,7 +48,7 @@ class OrderController extends Controller
             'telepon_penerima' => 'required|string',
             'alamat_pengiriman' => 'required|string',
             'waktu_pengiriman' => 'required|date',
-            'metode_pembayaran' => 'required|string',
+            'metode_pembayaran' => 'nullable|string',
         ]);
 
         // Jika Validasi Gagal, Paksa Return JSON Error
@@ -70,6 +72,9 @@ class OrderController extends Controller
         $user = $request->user();
         $invoice_code = 'INV-' . time() . '-' . $user->id;
         $grand_total = 0;
+        $metodePembayaran = $request->filled('metode_pembayaran')
+            ? $request->metode_pembayaran
+            : self::PAYMENT_BY_AGREEMENT;
 
         // 1. Buat Pesanan Utama
         $pesanan = Pesanan::create([
@@ -84,12 +89,12 @@ class OrderController extends Controller
             'alamat_pengiriman' => $request->alamat_pengiriman,
             'catatan' => $request->catatan,
             'waktu_pengiriman' => $request->waktu_pengiriman,
-            'metode_pembayaran' => $request->metode_pembayaran,
+            'metode_pembayaran' => $metodePembayaran,
         ]);
 
         // 2. Simpan Detail Barang
         foreach ($request->items as $item) {
-            $produk = produk::find($item['produk_id']);
+            $produk = Produk::find($item['produk_id']);
             
             // Cek Stok Gudang
             if ($produk->stok_barang < $item['jumlah']) {
@@ -199,7 +204,7 @@ class OrderController extends Controller
         }
 
         // Pastikan yang akses adalah pemilik pesanan
-        if ($order->user_id !== auth()->id()) {
+        if ((int) $order->user_id !== (int) auth()->id()) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -477,31 +482,7 @@ class OrderController extends Controller
 
     private function sendGowaMessage(string $targetPhone, string $message, array $context = []): void
     {
-        $gowaUrl = rtrim((string) config('services.gowa.url'), '/');
-        $deviceId = config('services.gowa.device_id');
-
-        if (!$gowaUrl || !$deviceId) {
-            Log::warning('GoWa new order notification skipped: config is incomplete', $context);
-            return;
-        }
-
-        try {
-            $response = Http::timeout(15)
-                ->withHeaders(['X-Device-Id' => $deviceId])
-                ->post($gowaUrl . '/send/message', [
-                    'phone' => $targetPhone,
-                    'message' => $message,
-                ]);
-
-            if (!$response->successful()) {
-                Log::warning('GoWa new order notification failed', array_merge($context, [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]));
-            }
-        } catch (\Throwable $e) {
-            Log::error('GoWa new order notification error: ' . $e->getMessage(), $context);
-        }
+        app(WhatsappService::class)->send($targetPhone, $message, $context);
     }
 
     private function normalizeWhatsappPhone(?string $phone): ?string
@@ -549,7 +530,7 @@ class OrderController extends Controller
         }
 
         // Cek otorisasi
-        if ($order->user_id !== auth()->id()) {
+        if ((int) $order->user_id !== (int) auth()->id()) {
              return response()->json([
                 'success' => false,
                 'message' => 'Anda tidak berhak melakukan aksi ini'

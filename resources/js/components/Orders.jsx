@@ -102,7 +102,7 @@ export default function Orders() {
         // 3. Validasi ke Server
         const validateAndFetch = async () => {
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/user', {
+                const response = await fetch('/api/user', {
                     headers: { 
                         'Authorization': `Bearer ${token}`,
                         'Accept': 'application/json' // Header Wajib
@@ -159,7 +159,7 @@ export default function Orders() {
         if (!token) return; // Cegah fetch tanpa token
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/orders', {
+            const response = await fetch('/api/orders', {
                 headers: { 
                     'Authorization': `Bearer ${token}`,
                     'Accept': 'application/json' // TAMBAHKAN INI
@@ -220,7 +220,7 @@ export default function Orders() {
     const executeReturnOrder = async (id) => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/orders/${id}/return`, {
+            const response = await fetch(`/api/orders/${id}/return`, {
                 method: 'POST', 
                 headers: { 
                     'Authorization': `Bearer ${token}`,
@@ -277,7 +277,7 @@ export default function Orders() {
     const executeReceiveOrder = async (id) => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/orders/${id}/receive`, {
+            const response = await fetch(`/api/orders/${id}/receive`, {
                 method: 'PUT',
                 headers: { 
                     'Authorization': `Bearer ${token}`,
@@ -333,7 +333,7 @@ export default function Orders() {
     const executeCancelOrder = async (orderId) => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/orders/${orderId}/cancel`, {
+            const response = await fetch(`/api/orders/${orderId}/cancel`, {
                 method: 'PUT',
                 headers: { 
                     'Authorization': `Bearer ${token}`,
@@ -392,7 +392,7 @@ export default function Orders() {
     const executeDeleteHistory = async (id) => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/orders/${id}`, { 
+            const response = await fetch(`/api/orders/${id}`, { 
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -450,7 +450,7 @@ export default function Orders() {
 
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/reviews', {
+            const response = await fetch('/api/reviews', {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -496,7 +496,7 @@ export default function Orders() {
             if (user.profile_photo.startsWith('http')) {
                 return user.profile_photo;
             }
-            return `http://127.0.0.1:8000/storage/${user.profile_photo}`;
+            return `/storage/${user.profile_photo}`;
         }
         return null;
     };
@@ -504,12 +504,12 @@ export default function Orders() {
     const getProductImage = (produk) => {
         if (!produk) return "https://via.placeholder.com/150";
         if (Array.isArray(produk.foto_barang) && produk.foto_barang.length > 0) {
-            return `http://127.0.0.1:8000/storage/${produk.foto_barang[0]}`;
+            return `/storage/${produk.foto_barang[0]}`;
         }
         if (typeof produk.foto_barang === 'string' && produk.foto_barang) {
             return produk.foto_barang.startsWith('http') 
                 ? produk.foto_barang 
-                : `http://127.0.0.1:8000/storage/${produk.foto_barang}`;
+                : `/storage/${produk.foto_barang}`;
         }
         return "https://via.placeholder.com/150?text=No+Image";
     };

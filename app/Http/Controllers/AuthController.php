@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Http; 
 use Illuminate\Support\Facades\Validator; 
 use Illuminate\Support\Facades\Cache;
+use App\Services\WhatsappService;
 
 class AuthController extends Controller
 {
@@ -146,38 +147,23 @@ class AuthController extends Controller
         // Simpan cache selama 300 detik
         \Illuminate\Support\Facades\Cache::put('otp_' . $request->phone, $otp, 300); 
 
-        try {
-            // KIRIM KE SERVER GO LOKAL            
-            $response = \Illuminate\Support\Facades\Http::timeout(10)
-                ->withHeaders([
-                    'X-Device-ID' => 'my-wa', 
-                ])
-                ->post('http://localhost:3000/send/message', [
-                    'phone'   => $phone,
-                    'message' => "Kode OTP PangkalMart: *" . $otp . "*",
-                ]);
+        $sent = app(WhatsappService::class)->send(
+            $phone,
+            "Kode OTP PangkalMart: *{$otp}*",
+            ['feature' => 'register_otp']
+        );
 
-            // Cek apakah Server Go berhasil menerima request
-            if ($response->successful()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Kode OTP berhasil dikirim via Server Lokal.'
-                ]);
-            } else {
-                // Jika Server Go merespon error
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal kirim WA: ' . $response->body()
-                ], 500);
-            }
-
-        } catch (\Exception $e) {
-            // Jika Server Go mati atau tidak bisa dihubungi
+        if ($sent) {
             return response()->json([
-                'success' => false,
-                'message' => 'Server WA Mati/Error: ' . $e->getMessage() 
-            ], 500);
+                'success' => true,
+                'message' => 'Kode OTP berhasil dikirim ke WhatsApp.'
+            ]);
         }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Gagal mengirim OTP WhatsApp. Cek konfigurasi Fonnte.'
+        ], 500);
     }
 
     /**

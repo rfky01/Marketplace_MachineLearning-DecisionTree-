@@ -41,11 +41,11 @@ export default function AdminHelpChat() {
 
             if (isLoggedIn) {
                 // MODE 1: MEMBER LOGIN (Pakai Tabel 'chats')
-                url = `http://127.0.0.1:8000/api/chat/${ADMIN_ID}`;
+                url = `/api/chat/${ADMIN_ID}`;
                 headers['Authorization'] = `Bearer ${token}`;
             } else {
                 // MODE 2: TAMU (Pakai Tabel 'guest_chats')
-                url = `http://127.0.0.1:8000/api/guest-chat/${guestSessionId}`;
+                url = `/api/guest-chat/${guestSessionId}`;
             }
 
             const response = await fetch(url, { headers });
@@ -73,12 +73,12 @@ export default function AdminHelpChat() {
 
             if (isLoggedIn) {
                 // KIRIM SEBAGAI MEMBER
-                url = 'http://127.0.0.1:8000/api/chat/send';
+                url = '/api/chat/send';
                 headers['Authorization'] = `Bearer ${token}`;
                 body = { receiver_id: ADMIN_ID, message: newMessage };
             } else {
                 // KIRIM SEBAGAI TAMU
-                url = 'http://127.0.0.1:8000/api/guest-chat/send';
+                url = '/api/guest-chat/send';
                 body = { session_id: guestSessionId, message: newMessage };
             }
 

@@ -41,6 +41,7 @@ Route::middleware(['auth', IsAdmin::class, \App\Http\Middleware\LogUserActivity:
     Route::get('/users/{id}/shop', [AdminController::class, 'showShop'])->name('admin.users.shop');
     Route::get('/products/{id}', [AdminController::class, 'showProduct'])->name('admin.products.show');
     Route::post('/products/{id}/override-order', [AdminController::class, 'overrideCreateOrderForBuyer'])->name('admin.products.override-order');
+    Route::delete('/products/{id}/override-delete', [AdminController::class, 'overrideDeleteProduct'])->name('admin.products.override-delete');
     
     
     // PERBAIKAN 1: Hapus '/admin' disini

@@ -35,7 +35,7 @@ export default function SellerNavActions({ className = '', showUpload = false })
             if (!token) return;
 
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/seller/orders/pending-count', {
+                const response = await fetch('/api/seller/orders/pending-count', {
                     headers: {
                         Authorization: `Bearer ${token}`,
                         Accept: 'application/json',

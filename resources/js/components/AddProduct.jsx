@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { getCroppedImg } from './canvasUtils';
 import Cropper from 'react-easy-crop'; // IMPORT TAMBAHAN
 
+const DEFAULT_CATEGORIES = ['makanan', 'kerajinan', 'pertanian', 'perikanan'];
+
 export default function AddProduct() {
     const navigate = useNavigate();
 
@@ -12,6 +14,9 @@ export default function AddProduct() {
     const [stock, setStock] = useState('');
     const [description, setDescription] = useState('');
     const [predictedCategory, setPredictedCategory] = useState('');
+    const [categoryFallback, setCategoryFallback] = useState('');
+    const [categoryOptions, setCategoryOptions] = useState(DEFAULT_CATEGORIES);
+    const [categorySource, setCategorySource] = useState('');
     
     // State Khusus Upload & Loading (TETAP SAMA)
     const [files, setFiles] = useState([]); 
@@ -58,6 +63,27 @@ export default function AddProduct() {
         setStock(parseInt(val).toString());
     };
 
+    useEffect(() => {
+        const fetchCategories = async () => {
+            try {
+                const response = await fetch('/api/kategori', {
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (!response.ok) return;
+
+                const data = await response.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    setCategoryOptions(data);
+                }
+            } catch (error) {
+                console.error("Error fetching categories:", error);
+            }
+        };
+
+        fetchCategories();
+    }, []);
+
     // --- PENGECEKAN PROFIL LENGKAP (BARU) ---
     useEffect(() => {
         const checkProfile = async () => {
@@ -71,7 +97,7 @@ export default function AddProduct() {
 
                 // 1. Ambil data user TERBARU dari server (agar tidak kena cache lama)
                 // Pastikan route '/api/user' tersedia di Laravel (biasanya default Sanctum)
-                const response = await fetch('http://127.0.0.1:8000/api/user', {
+                const response = await fetch('/api/user', {
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Accept': 'application/json'
@@ -91,9 +117,9 @@ export default function AddProduct() {
                     const telp = userFixed.telepon || userFixed.phone || userFixed.no_hp;
                     const almt = userFixed.address || userFixed.alamat;
                     const ktp = userFixed.ktp_image;
-                    const nomorkk = userFixed.nomorkk
+                    const nomorkk = userFixed.nomor_kk || userFixed.nomorkk;
 
-                    if (!telp || !almt || !ktp || !nomor_kk) {
+                    if (!telp || !almt || !ktp || !nomorkk) {
                         setShowProfileWarning(true);
                     }
                 } else {
@@ -176,6 +202,7 @@ export default function AddProduct() {
         formData.append('nama_barang', name);
         formData.append('harga_barang', cleanPrice);
         formData.append('stok_barang', stock);
+        formData.append('kategori_cadangan', categoryFallback);
         formData.append('deskripsi', description);
 
         files.forEach((file) => {
@@ -185,7 +212,7 @@ export default function AddProduct() {
         const token = localStorage.getItem('token');
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/produk', {
+            const response = await fetch('/api/produk', {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -198,6 +225,7 @@ export default function AddProduct() {
 
             if (response.ok) {
                 setPredictedCategory(result.kategori_otomatis || result.data?.kategori || '');
+                setCategorySource(result.sumber_kategori || result.hasil_klasifikasi?.sumber_prediksi || '');
                 setShowSuccessModal(true);
             } else {
                 setErrors(result.errors || { message: [result.message] });
@@ -271,8 +299,31 @@ export default function AddProduct() {
                         </div>
                     </div>
 
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Kategori Cadangan</label>
+                        <select
+                            value={categoryFallback}
+                            onChange={(e) => setCategoryFallback(e.target.value)}
+                            className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 bg-white"
+                            required
+                        >
+                            <option value="">Pilih kategori cadangan</option>
+                            {categoryOptions.map((category) => (
+                                <option key={category} value={category}>
+                                    {category.charAt(0).toUpperCase() + category.slice(1)}
+                                </option>
+                            ))}
+                        </select>
+                        <p className="text-xs text-gray-500 mt-1">
+                            Decision Tree tetap berjalan otomatis. Kategori ini dipakai jika produk belum cukup dikenali oleh model.
+                        </p>
+                    </div>
+
                     <div className="bg-blue-50 border border-blue-200 text-blue-800 p-3 rounded">
                         <p className="text-sm font-semibold">Kategori Produk Otomatis</p>
+                        <p className="text-sm mt-1">
+                            Sistem akan memakai hasil model jika yakin. Jika tidak, sistem memakai kategori cadangan yang Anda pilih.
+                        </p>
                     </div>
 
                     <div>
@@ -338,9 +389,14 @@ export default function AddProduct() {
                             Produk Anda berhasil ditambahkan dan siap dijual.
                         </p>
                         {predictedCategory && (
-                            <p className="text-sm text-blue-700 font-semibold mt-2">
-                                Kategori otomatis: {predictedCategory}
-                            </p>
+                            <div className="text-sm text-blue-700 font-semibold mt-2 mb-4">
+                                <p>Kategori produk: {predictedCategory}</p>
+                                {categorySource && (
+                                    <p className="text-xs text-gray-500 font-medium mt-1">
+                                        Sumber: {categorySource.replaceAll('_', ' ')}
+                                    </p>
+                                )}
+                            </div>
                         )}
                         <button 
                             onClick={() => navigate('/')} 

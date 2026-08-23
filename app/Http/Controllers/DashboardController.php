@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Order;
-use App\Models\produk;
+use App\Models\Produk;
 use App\Models\User;
 
 class DashboardController extends Controller

@@ -12,7 +12,7 @@ export default function ChatDropdown() {
     const fetchConversations = async () => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/chat/conversations', {
+            const response = await fetch('/api/chat/conversations', {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const data = await response.json();
@@ -61,7 +61,7 @@ export default function ChatDropdown() {
         // 2. Panggil API 'Mark as Read' ke Backend
         const token = localStorage.getItem('token');
         try {
-            await fetch(`http://127.0.0.1:8000/api/chat/read/${user.id}`, {
+            await fetch(`/api/chat/read/${user.id}`, {
                 method: 'PUT',
                 headers: { Authorization: `Bearer ${token}` }
             });

@@ -37,7 +37,7 @@ export default function Login() {
         setIsLoading(true); 
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/login-session', {
+            const response = await fetch('/login-session', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify(formData)
@@ -117,7 +117,7 @@ export default function Login() {
         e.preventDefault();
         setForgotLoading(true);
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/forgot-password-otp', {
+            const response = await fetch('/api/forgot-password-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify({ phone: forgotPhone })
@@ -148,7 +148,7 @@ export default function Login() {
         }
         setForgotLoading(true);
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/reset-password-otp', {
+            const response = await fetch('/api/reset-password-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify({ 

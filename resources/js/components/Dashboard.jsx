@@ -67,7 +67,7 @@ export default function Dashboard() {
         setLoading(true);
         try {
             // Panggil API dengan parameter ?page=...
-            const response = await fetch(`http://127.0.0.1:8000/api/produk?page=${page}`);
+            const response = await fetch(`/api/produk?page=${page}`);
             const result = await response.json();
 
             if (result.success) {
@@ -167,7 +167,7 @@ export default function Dashboard() {
         const token = localStorage.getItem('token');
         
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/open-shop', {
+            const response = await fetch('/api/open-shop', {
                 method: 'POST',
                 headers: {'Authorization': `Bearer ${token}`, 'Accept': 'application/json'}
             });
@@ -223,7 +223,7 @@ export default function Dashboard() {
 
     const getProfilePhoto = () => {
         if (user.profile_photo) {
-            return `http://127.0.0.1:8000/storage/${user.profile_photo}`;
+            return `/storage/${user.profile_photo}`;
         }
         return null;
     };

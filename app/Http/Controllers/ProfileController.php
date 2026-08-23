@@ -156,6 +156,7 @@ class ProfileController extends Controller
                 'name' => $user->name,
                 'nomor_kk' => $user->nomor_kk,
                 'email' => $user->email, // Opsional
+                'phone' => $user->phone,
                 'profile_photo' => $user->profile_photo,
                 'role' => $user->role,
                 'bio' => $user->bio,
@@ -163,6 +164,7 @@ class ProfileController extends Controller
                 'created_at' => $user->created_at,
                 'ktp_image' => $user->ktp_image,
                 'address' => $user->address,
+                'dusun_rt_rw' => $user->dusun_rt_rw,
             ]
         ]);
     }

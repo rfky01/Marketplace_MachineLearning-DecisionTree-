@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Models\GuestChat;
+use App\Services\WhatsappService;
 
 use Illuminate\Support\Facades\Auth;
 
@@ -99,20 +100,23 @@ class AdminController extends Controller
     {
         // Statistik dashboard dibuat statis sementara dan tidak lagi dibaca
         // otomatis dari ml-api/training_report.json.
-        $totalData = 1000;
-        $accuracyPercent = 98.00;
-        $correctPredictions = (int) round($totalData * ($accuracyPercent / 100));
+        $totalData = 1119;
+        $trainingData = 895;
+        $testingData = 224;
+        $correctPredictions = 221;
+        $incorrectPredictions = 3;
+        $accuracyPercent = 98.66;
 
         return [
             'available' => true,
             'algorithm' => 'TF-IDF + Decision Tree',
             'dataset_file' => 'dataset_produk_umkm.xlsx',
             'total_data' => $totalData,
-            'training_data' => 800,
-            'testing_data' => 200,
+            'training_data' => $trainingData,
+            'testing_data' => $testingData,
             'accuracy_percent' => $accuracyPercent,
             'correct_predictions' => $correctPredictions,
-            'incorrect_predictions' => $totalData - $correctPredictions,
+            'incorrect_predictions' => $incorrectPredictions,
         ];
     }
 
@@ -192,7 +196,7 @@ class AdminController extends Controller
             return back()->with('error', 'GAGAL: Akun Super Admin dilindungi dan tidak bisa dihapus!');
         }
 
-        if ($user->id === Auth::id()) {
+        if ((int) $user->id === (int) Auth::id()) {
             return back()->with('error', 'GAGAL: Anda tidak bisa menghapus akun sendiri.');
         }
 
@@ -200,36 +204,201 @@ class AdminController extends Controller
             return back()->with('error', 'GAGAL: Hanya Super Admin yang dapat menghapus admin lain.');
         }
 
-        // Daftar status yang dianggap "Aktif" (Belum selesai)
-        $statusAktif = ['panding', 'dibayar', 'diproses', 'dikirim']; 
+        // Daftar status yang dianggap aktif/belum selesai.
+        $statusAktif = [
+            'pending',
+            'panding',
+            'dibayar',
+            'accepted',
+            'proses',
+            'diproses',
+            'dikirim',
+            'return_requested',
+            'return_accepted',
+        ];
         
-        // Cek apakah user punya pesanan dengan status di atas
+        // Cek apakah user punya pesanan aktif sebagai pembeli.
         $pesananAktif = \Illuminate\Support\Facades\DB::table('pesanan')
             ->where('user_id', $user->id)
-            ->whereIn('status', $statusAktif) 
+            ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(status))'), $statusAktif)
             ->exists();
 
-        if ($pesananAktif) {
+        // Cek apakah user punya pesanan aktif sebagai penjual.
+        $pesananAktifSebagaiPenjual = \Illuminate\Support\Facades\DB::table('detail_pesanan')
+            ->join('produk', 'detail_pesanan.produk_id', '=', 'produk.id')
+            ->join('pesanan', 'detail_pesanan.pesanan_id', '=', 'pesanan.id')
+            ->where('produk.user_id', $user->id)
+            ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(pesanan.status))'), $statusAktif)
+            ->exists();
+
+        if ($pesananAktif || $pesananAktifSebagaiPenjual) {
             return back()->with('error', 'GAGAL: User ini sedang memiliki pesanan yang AKTIF (Pending/Dikirim). Selesaikan dulu transaksinya.');
         }
 
-        // 4. Jika Tidak Ada Pesanan Aktif, Lanjutkan Penghapusan
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
-            
-            // Hapus semua Produk milik user (jika dia penjual)
-            \App\Models\Produk::where('user_id', $user->id)->delete();
+        try {
+            $filesToDelete = [];
 
-            // Hapus Riwayat Pesanan (yang statusnya sudah Selesai/Batal)
-            \Illuminate\Support\Facades\DB::table('pesanan')->where('user_id', $user->id)->delete();
+            // 4. Jika tidak ada pesanan aktif, lanjutkan penghapusan lengkap.
+            \Illuminate\Support\Facades\DB::transaction(function () use ($user, &$filesToDelete) {
+                $productRows = \Illuminate\Support\Facades\DB::table('produk')
+                    ->where('user_id', $user->id)
+                    ->get(['id', 'foto_barang']);
 
-            // Hapus Foto Profil
-            if ($user->profile_photo) {
-                \Illuminate\Support\Facades\Storage::delete('public/' . $user->profile_photo);
+                $productIds = $productRows->pluck('id');
+                $buyerOrderIds = \Illuminate\Support\Facades\DB::table('pesanan')
+                    ->where('user_id', $user->id)
+                    ->pluck('id');
+
+                $sellerOrderIds = $productIds->isEmpty()
+                    ? collect()
+                    : \Illuminate\Support\Facades\DB::table('detail_pesanan')
+                        ->whereIn('produk_id', $productIds)
+                        ->pluck('pesanan_id')
+                        ->unique()
+                        ->values();
+
+                $affectedOrderIds = $buyerOrderIds
+                    ->merge($sellerOrderIds)
+                    ->unique()
+                    ->values();
+
+                foreach ($productRows as $productRow) {
+                    $photos = json_decode((string) $productRow->foto_barang, true);
+                    $photos = is_array($photos) ? $photos : array_filter([(string) $productRow->foto_barang]);
+                    foreach ($photos as $photo) {
+                        $filesToDelete[] = $photo;
+                    }
+                }
+
+                if ($user->profile_photo) {
+                    $filesToDelete[] = $user->profile_photo;
+                }
+
+                if ($user->ktp_image) {
+                    $filesToDelete[] = $user->ktp_image;
+                }
+
+                if (\Illuminate\Support\Facades\Schema::hasTable('personal_access_tokens')) {
+                    \Illuminate\Support\Facades\DB::table('personal_access_tokens')
+                        ->where('tokenable_type', User::class)
+                        ->where('tokenable_id', $user->id)
+                        ->delete();
+                }
+
+                if (\Illuminate\Support\Facades\Schema::hasTable('model_has_roles')) {
+                    \Illuminate\Support\Facades\DB::table('model_has_roles')
+                        ->where('model_type', User::class)
+                        ->where('model_id', $user->id)
+                        ->delete();
+                }
+
+                if (\Illuminate\Support\Facades\Schema::hasTable('model_has_permissions')) {
+                    \Illuminate\Support\Facades\DB::table('model_has_permissions')
+                        ->where('model_type', User::class)
+                        ->where('model_id', $user->id)
+                        ->delete();
+                }
+
+                if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'updated_by')) {
+                    \Illuminate\Support\Facades\DB::table('users')
+                        ->where('updated_by', $user->id)
+                        ->update(['updated_by' => null]);
+                }
+
+                if (\Illuminate\Support\Facades\Schema::hasColumn('produk', 'updated_by')) {
+                    \Illuminate\Support\Facades\DB::table('produk')
+                        ->where('updated_by', $user->id)
+                        ->update(['updated_by' => null]);
+                }
+
+                \Illuminate\Support\Facades\DB::table('chats')
+                    ->where('sender_id', $user->id)
+                    ->orWhere('receiver_id', $user->id)
+                    ->delete();
+
+                \Illuminate\Support\Facades\DB::table('keranjang')
+                    ->where('user_id', $user->id)
+                    ->delete();
+
+                if ($productIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('keranjang')
+                        ->whereIn('produk_id', $productIds)
+                        ->delete();
+                }
+
+                \Illuminate\Support\Facades\DB::table('riview')
+                    ->where('user_id', $user->id)
+                    ->delete();
+
+                if ($productIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('riview')
+                        ->whereIn('produk_id', $productIds)
+                        ->delete();
+                }
+
+                if ($affectedOrderIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('riview')
+                        ->whereIn('pesanan_id', $affectedOrderIds)
+                        ->delete();
+                }
+
+                if ($buyerOrderIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('detail_pesanan')
+                        ->whereIn('pesanan_id', $buyerOrderIds)
+                        ->delete();
+                }
+
+                if ($productIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('detail_pesanan')
+                        ->whereIn('produk_id', $productIds)
+                        ->delete();
+                }
+
+                if ($buyerOrderIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('pesanan')
+                        ->whereIn('id', $buyerOrderIds)
+                        ->delete();
+                }
+
+                foreach ($sellerOrderIds as $orderId) {
+                    $remainingTotal = \Illuminate\Support\Facades\DB::table('detail_pesanan')
+                        ->where('pesanan_id', $orderId)
+                        ->sum('total_harga');
+
+                    if ((int) $remainingTotal <= 0) {
+                        \Illuminate\Support\Facades\DB::table('pesanan')
+                            ->where('id', $orderId)
+                            ->delete();
+                    } else {
+                        \Illuminate\Support\Facades\DB::table('pesanan')
+                            ->where('id', $orderId)
+                            ->update([
+                                'grand_total' => $remainingTotal,
+                                'updated_at' => now(),
+                            ]);
+                    }
+                }
+
+                if ($productIds->isNotEmpty()) {
+                    \Illuminate\Support\Facades\DB::table('produk')
+                        ->whereIn('id', $productIds)
+                        ->delete();
+                }
+
+                $user->delete();
+            });
+
+            foreach (array_unique(array_filter($filesToDelete)) as $filePath) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
             }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin delete user failed: ' . $e->getMessage(), [
+                'admin_id' => Auth::id(),
+                'target_user_id' => $user->id,
+            ]);
 
-            // Akhirnya, Hapus User
-            $user->delete();
-        });
+            return back()->with('error', 'GAGAL: User belum bisa dihapus karena masih terhubung dengan data lain. Detail error sudah masuk log.');
+        }
 
         return back()->with('success', 'Pengguna berhasil dihapus (Riwayat pesanan lama ikut terhapus).');
     }
@@ -468,6 +637,106 @@ class AdminController extends Controller
             ->with('success', 'Produk berhasil dibuat oleh Super Admin sebagai override untuk seller.');
     }
 
+    public function overrideDeleteProduct(Request $request, $id)
+    {
+        $this->ensureSuperAdminOverride();
+
+        $product = \App\Models\Produk::with('user')->findOrFail($id);
+        $seller = $product->user;
+
+        if (!$seller || $seller->isAdminUser()) {
+            return back()->with('error', 'GAGAL: Produk admin tidak dapat dihapus lewat override seller.');
+        }
+
+        $validated = $request->validate([
+            'override_reason' => 'required|string|min:10|max:1000',
+            'redirect_to' => 'nullable|string|max:2048',
+        ], [
+            'override_reason.required' => 'Alasan override wajib diisi.',
+            'override_reason.min' => 'Alasan override minimal 10 karakter.',
+        ]);
+
+        $oldValues = [
+            'product_id' => $product->id,
+            'seller_id' => $seller->id,
+            'seller_name' => $seller->name,
+            'product_name' => $product->nama_barang,
+            'category' => $product->kategori,
+            'price' => $product->harga_barang,
+            'stock' => $product->stok_barang,
+            'deleted_at' => optional($product->deleted_at)->toDateTimeString(),
+        ];
+
+        $cartItemsRemoved = 0;
+        $orderHistoryCount = 0;
+        $deletedAt = null;
+
+        try {
+            DB::transaction(function () use ($product, $seller, $validated, $oldValues, &$cartItemsRemoved, &$orderHistoryCount, &$deletedAt) {
+                $cartItemsRemoved = DB::table('keranjang')
+                    ->where('produk_id', $product->id)
+                    ->count();
+
+                $orderHistoryCount = DB::table('detail_pesanan')
+                    ->where('produk_id', $product->id)
+                    ->count();
+
+                DB::table('keranjang')
+                    ->where('produk_id', $product->id)
+                    ->delete();
+
+                $product->forceFill([
+                    'updated_by' => Auth::id(),
+                ])->save();
+
+                $product->delete();
+                $deletedAt = optional($product->fresh())->deleted_at?->toDateTimeString() ?? now()->toDateTimeString();
+
+                $this->writeOverrideLog(
+                    'delete_product_for_seller',
+                    $seller,
+                    \App\Models\Produk::class,
+                    $product->id,
+                    $validated['override_reason'],
+                    $oldValues,
+                    [
+                        'deleted_at' => $deletedAt,
+                        'cart_items_removed' => $cartItemsRemoved,
+                        'order_history_kept' => $orderHistoryCount,
+                    ]
+                );
+
+                $this->sendOverrideWebsiteMessage(
+                    $seller,
+                    'Super Admin menghapus produk Anda dari katalog PangkalMart.',
+                    $validated['override_reason'],
+                    [
+                        'Produk' => $product->nama_barang,
+                        'Kategori' => ucfirst((string) $product->kategori),
+                        'Stok terakhir' => $product->stok_barang,
+                        'Harga terakhir' => 'Rp ' . number_format((int) $product->harga_barang, 0, ',', '.'),
+                        'Riwayat pesanan' => $orderHistoryCount > 0 ? 'Tetap disimpan' : null,
+                    ]
+                );
+            });
+        } catch (\Throwable $e) {
+            Log::error('Super Admin override delete product failed: ' . $e->getMessage(), [
+                'admin_id' => Auth::id(),
+                'product_id' => $product->id,
+                'seller_id' => $seller?->id,
+            ]);
+
+            return back()->with('error', 'GAGAL: Produk belum bisa dihapus lewat override. Detail error sudah masuk log.');
+        }
+
+        $redirectTo = $validated['redirect_to'] ?? null;
+        $redirect = $redirectTo && Str::startsWith($redirectTo, url('/'))
+            ? redirect()->to($redirectTo)
+            : redirect()->route('admin.products', ['seller_id' => $seller->id]);
+
+        return $redirect->with('success', 'Produk berhasil dihapus oleh Super Admin. Riwayat pesanan lama tetap disimpan.');
+    }
+
     public function overrideCreateOrderForBuyer(Request $request, $id)
     {
         $this->ensureSuperAdminOverride();
@@ -482,7 +751,7 @@ class AdminController extends Controller
             'telepon_penerima' => 'required|string|max:30',
             'alamat_pengiriman' => 'required|string|max:1000',
             'waktu_pengiriman' => 'required|date',
-            'metode_pembayaran' => 'required|string|max:100',
+            'metode_pembayaran' => 'nullable|string|max:100',
             'catatan' => 'nullable|string|max:1000',
             'override_reason' => 'required|string|min:10|max:1000',
         ], [
@@ -494,7 +763,6 @@ class AdminController extends Controller
             'telepon_penerima.required' => 'Nomor penerima wajib diisi.',
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
             'waktu_pengiriman.required' => 'Waktu pengiriman wajib diisi.',
-            'metode_pembayaran.required' => 'Metode pembayaran wajib dipilih.',
             'override_reason.required' => 'Alasan override wajib diisi.',
             'override_reason.min' => 'Alasan override minimal 10 karakter.',
         ]);
@@ -534,7 +802,7 @@ class AdminController extends Controller
                     'alamat_pengiriman' => $validated['alamat_pengiriman'],
                     'catatan' => $validated['catatan'] ?? null,
                     'waktu_pengiriman' => $validated['waktu_pengiriman'],
-                    'metode_pembayaran' => $validated['metode_pembayaran'],
+                    'metode_pembayaran' => $validated['metode_pembayaran'] ?? 'Kesepakatan pembeli dan penjual',
                 ]);
 
                 DB::table('detail_pesanan')->insert([
@@ -649,31 +917,7 @@ class AdminController extends Controller
 
     private function sendGowaMessage(string $targetPhone, string $message, array $context = []): void
     {
-        $gowaUrl = rtrim((string) config('services.gowa.url'), '/');
-        $deviceId = config('services.gowa.device_id');
-
-        if (!$gowaUrl || !$deviceId) {
-            Log::warning('GoWa override order notification skipped: config is incomplete', $context);
-            return;
-        }
-
-        try {
-            $response = Http::timeout(15)
-                ->withHeaders(['X-Device-Id' => $deviceId])
-                ->post($gowaUrl . '/send/message', [
-                    'phone' => $targetPhone,
-                    'message' => $message,
-                ]);
-
-            if (!$response->successful()) {
-                Log::warning('GoWa override order notification failed', array_merge($context, [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]));
-            }
-        } catch (\Throwable $e) {
-            Log::error('GoWa override order notification error: ' . $e->getMessage(), $context);
-        }
+        app(WhatsappService::class)->send($targetPhone, $message, $context);
     }
 
     private function normalizeWhatsappPhone(?string $phone): ?string

@@ -17,6 +17,13 @@ class Riview extends Model
         'comment'
     ];
 
+    protected $casts = [
+        'produk_id' => 'integer',
+        'user_id' => 'integer',
+        'pesanan_id' => 'integer',
+        'rating' => 'integer',
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -24,6 +31,6 @@ class Riview extends Model
 
     public function produk()
     {
-        return $this->belongsTo(produk::class, 'produk_id');
+        return $this->belongsTo(Produk::class, 'produk_id');
     }
 }

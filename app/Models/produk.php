@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class produk extends Model
+class Produk extends Model
 {
     use HasFactory, SoftDeletes;
 
@@ -90,6 +90,8 @@ class produk extends Model
     }
 
     protected $casts = [
-    'foto_barang' => 'array',
+        'user_id' => 'integer',
+        'updated_by' => 'integer',
+        'foto_barang' => 'array',
     ];
 }

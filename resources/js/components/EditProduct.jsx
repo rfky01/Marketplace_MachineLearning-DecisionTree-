@@ -49,7 +49,7 @@ export default function EditProduct() {
 
     const fetchProductData = async () => {
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/produk/${id}`);
+            const response = await fetch(`/api/produk/${id}`);
             const data = await response.json();
             if (data.success) {
                 const p = data.data;
@@ -151,7 +151,7 @@ export default function EditProduct() {
         }
 
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/produk/${id}`, {
+            const response = await fetch(`/api/produk/${id}`, {
                 method: 'POST', 
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -255,7 +255,7 @@ export default function EditProduct() {
                                     {existingImages.map((img, index) => (
                                         <img 
                                             key={index}
-                                            src={`http://127.0.0.1:8000/storage/${img}`} 
+                                            src={`/storage/${img}`} 
                                             alt="Existing" 
                                             className="w-20 h-20 object-contain bg-gray-50 rounded border border-gray-300"
                                             onError={(e) => e.target.src = "https://via.placeholder.com/150"}

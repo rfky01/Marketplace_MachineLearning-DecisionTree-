@@ -9,6 +9,7 @@ use App\Models\Pesanan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use App\Services\WhatsappService;
 
 class SellerOrderController extends Controller
 {
@@ -208,7 +209,6 @@ class SellerOrderController extends Controller
         $customerName = $pesanan->nama_penerima ?: 'Pembeli';
         $invoice = $pesanan->invoice_code ?: '-';
         $total = number_format((int) ($pesanan->grand_total ?: $detail->total_harga), 0, ',', '.');
-        $paymentMethod = strtoupper($pesanan->metode_pembayaran ?: '-');
         $deliveryTime = $pesanan->waktu_pengiriman
             ? $pesanan->waktu_pengiriman->timezone(config('app.timezone'))->format('d/m/Y H:i')
             : '-';
@@ -217,33 +217,16 @@ class SellerOrderController extends Controller
         $message = "Halo Kak {$customerName},\n\n"
             . "Pesanan Anda dengan invoice *{$invoice}* telah kami *TERIMA* dan sedang dalam proses pengemasan.\n\n"
             . "Total Pesanan: Rp {$total}\n"
-            . "Metode Pembayaran: {$paymentMethod}\n"
+            . "Pembayaran: disepakati pembeli dan penjual\n"
             . "Estimasi Tiba: {$deliveryTime}\n\n"
             . "Alamat Tujuan:\n{$address}\n\n"
             . "Terima kasih telah berbelanja di PangkalMart!";
 
-        try {
-            $response = Http::timeout(15)
-                ->withHeaders(['X-Device-Id' => config('services.gowa.device_id')])
-                ->post(rtrim(config('services.gowa.url'), '/') . '/send/message', [
-                    'phone' => $targetPhone,
-                    'message' => $message,
-                ]);
-
-            if (!$response->successful()) {
-                Log::warning('GoWa notification failed', [
-                    'order_id' => $pesanan->id,
-                    'invoice' => $invoice,
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
-            }
-        } catch (\Throwable $e) {
-            Log::error('GoWa notification error: ' . $e->getMessage(), [
-                'order_id' => $pesanan->id,
-                'invoice' => $invoice,
-            ]);
-        }
+        app(WhatsappService::class)->send($targetPhone, $message, [
+            'order_id' => $pesanan->id,
+            'invoice' => $invoice,
+            'feature' => 'seller_accept_order',
+        ]);
     }
 
     private function normalizeWhatsappPhone(?string $phone): ?string

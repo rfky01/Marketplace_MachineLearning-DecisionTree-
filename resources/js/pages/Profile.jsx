@@ -71,7 +71,7 @@ export default function Profile() {
         const token = localStorage.getItem('token');
         if (!token) { navigate('/login'); return; }
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/profile', {
+            const response = await fetch('/api/profile', {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const data = await response.json();
@@ -118,7 +118,7 @@ export default function Profile() {
         if (ktmFile) formData.append('ktp_image', ktmFile);
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/profile', {
+            const response = await fetch('/api/profile', {
                 method: 'POST', 
                 headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
                 body: formData
@@ -142,14 +142,14 @@ export default function Profile() {
 
     const getPhotoUrl = () => {
         if (photoPreview) return photoPreview; 
-        if (user.profile_photo) return `http://127.0.0.1:8000/storage/${user.profile_photo}`; 
+        if (user.profile_photo) return `/storage/${user.profile_photo}`; 
         return null; 
     };
 
     // Helper untuk URL KTM
     const getKtmUrl = () => {
         if (ktmPreview) return ktmPreview;
-        if (user.ktp_image) return `http://127.0.0.1:8000/storage/${user.ktp_image}`;
+        if (user.ktp_image) return `/storage/${user.ktp_image}`;
         return null;
     };
 

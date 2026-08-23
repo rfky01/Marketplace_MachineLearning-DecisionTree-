@@ -202,6 +202,36 @@
         </div>
 
         @if(auth()->user()?->isSuperAdmin())
+            <div class="bg-white rounded-2xl shadow-sm border border-red-100 p-5 md:p-8 mb-8">
+                <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-5">
+                    <div>
+                        <p class="text-xs font-extrabold text-red-600 uppercase tracking-wider mb-2">Override Super Admin</p>
+                        <h2 class="text-xl font-extrabold text-gray-900">Hapus Produk Seller</h2>
+                        <p class="text-sm text-gray-500 mt-1">Produk akan dihapus dari katalog. Riwayat pesanan lama tetap disimpan untuk arsip transaksi.</p>
+                    </div>
+                    <div class="rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-sm">
+                        <p class="text-gray-500 font-semibold">Pemilik Produk</p>
+                        <p class="text-red-700 font-extrabold">{{ $product->user->name ?? 'Penjual' }}</p>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ route('admin.products.override-delete', $product->id) }}" class="space-y-4">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="redirect_to" value="{{ route('admin.products', ['seller_id' => $product->user_id]) }}">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Alasan Override</label>
+                        <textarea name="override_reason" required minlength="10" rows="3" class="w-full border border-red-200 bg-red-50 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-red-500 outline-none resize-none" placeholder="Contoh: Produk melanggar aturan marketplace atau seller meminta bantuan penghapusan."></textarea>
+                        @error('override_reason')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="flex justify-end border-t border-gray-100 pt-4">
+                        <button type="submit" class="px-5 py-3 rounded-xl bg-red-600 text-white text-sm font-extrabold hover:bg-red-700 transition" onclick="return confirm('Yakin menghapus produk ini lewat override Super Admin? Produk akan hilang dari katalog, riwayat pesanan lama tetap disimpan.')">
+                            Hapus Produk Override
+                        </button>
+                    </div>
+                </form>
+            </div>
+
             <div class="bg-white rounded-2xl shadow-sm border border-blue-100 p-5 md:p-8 mb-8">
                 <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
                     <div>
@@ -261,17 +291,6 @@
                             <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Waktu Pengiriman</label>
                             <input type="datetime-local" name="waktu_pengiriman" value="{{ old('waktu_pengiriman') }}" required class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                             @error('waktu_pengiriman')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Metode Pembayaran</label>
-                            <select name="metode_pembayaran" required class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                                <option value="">Pilih metode pembayaran</option>
-                                <option value="COD" @selected(old('metode_pembayaran') === 'COD')>COD</option>
-                                <option value="Transfer" @selected(old('metode_pembayaran') === 'Transfer')>Transfer Bank</option>
-                                <option value="E-Wallet" @selected(old('metode_pembayaran') === 'E-Wallet')>E-Wallet</option>
-                            </select>
-                            @error('metode_pembayaran')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                         </div>
 
                         <div>

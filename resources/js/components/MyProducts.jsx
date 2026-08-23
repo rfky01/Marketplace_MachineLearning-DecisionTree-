@@ -37,7 +37,7 @@ export default function MyProducts() {
         const token = localStorage.getItem('token');
         try {
             // PERBAIKAN: Gunakan endpoint '/api/my-products' bukan '/api/produk'
-            const response = await fetch('http://127.0.0.1:8000/api/my-products', {
+            const response = await fetch('/api/my-products', {
                 headers: { 
                     Authorization: `Bearer ${token}`,
                     'Accept': 'application/json'
@@ -76,7 +76,7 @@ export default function MyProducts() {
 
         const fetchUserData = async () => {
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/user', {
+                const response = await fetch('/api/user', {
                     headers: { 
                         Authorization: `Bearer ${token}`,
                         'Accept': 'application/json'
@@ -118,20 +118,25 @@ export default function MyProducts() {
         const token = localStorage.getItem('token');
         
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/produk/${id}`, {
+            const response = await fetch(`/api/produk/${id}`, {
                 method: 'DELETE',
-                headers: { Authorization: `Bearer ${token}` }
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/json',
+                }
             });
+            const result = await response.json().catch(() => ({}));
+
             if(response.ok){
                 // Tutup Modal
                 setDeleteModal({ isOpen: false, productId: null });
                 // Tampilkan Toast Sukses
-                setToast({ show: true, message: "Produk berhasil dihapus", type: 'success' });
+                setToast({ show: true, message: result.message || "Produk berhasil dihapus", type: 'success' });
                 // Refresh Data
                 fetchMyProducts();
             } else {
                 setDeleteModal({ isOpen: false, productId: null });
-                setToast({ show: true, message: "Gagal menghapus produk", type: 'error' });
+                setToast({ show: true, message: result.message || "Gagal menghapus produk", type: 'error' });
             }
         } catch (error) {
             console.error(error);
@@ -151,19 +156,19 @@ export default function MyProducts() {
             if (user.profile_photo.startsWith('http')) {
                 return user.profile_photo;
             }
-            return `http://127.0.0.1:8000/storage/${user.profile_photo}`;
+            return `/storage/${user.profile_photo}`;
         }
         return null;
     };
 
     const getProductImage = (product) => {
         if (Array.isArray(product.foto_barang) && product.foto_barang.length > 0) {
-            return `http://127.0.0.1:8000/storage/${product.foto_barang[0]}`;
+            return `/storage/${product.foto_barang[0]}`;
         }
         if (typeof product.foto_barang === 'string' && product.foto_barang) {
             return product.foto_barang.startsWith('http') 
                 ? product.foto_barang 
-                : `http://127.0.0.1:8000/storage/${product.foto_barang}`;
+                : `/storage/${product.foto_barang}`;
         }
         return "https://via.placeholder.com/300?text=No+Image";
     };

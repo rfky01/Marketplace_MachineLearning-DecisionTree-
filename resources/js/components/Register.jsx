@@ -45,7 +45,7 @@ export default function Register() {
 
         setOtpLoading(true);
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/send-otp', {
+            const response = await fetch('/api/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ phone: phone })
@@ -75,7 +75,7 @@ export default function Register() {
         setErrors([]);
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/register', {
+            const response = await fetch('/api/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

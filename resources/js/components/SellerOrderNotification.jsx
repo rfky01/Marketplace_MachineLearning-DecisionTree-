@@ -31,7 +31,7 @@ export default function SellerOrderNotification() {
         const token = localStorage.getItem('token');
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/seller/order-notifications', {
+            const response = await fetch('/api/seller/order-notifications', {
                 headers: {
                     Authorization: `Bearer ${token}`,
                     Accept: 'application/json',
@@ -66,7 +66,7 @@ export default function SellerOrderNotification() {
         const token = localStorage.getItem('token');
 
         try {
-            await fetch('http://127.0.0.1:8000/api/seller/order-notifications/read', {
+            await fetch('/api/seller/order-notifications/read', {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,

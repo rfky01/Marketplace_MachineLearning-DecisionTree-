@@ -97,7 +97,7 @@ export default function SellerOrders() {
 
         const fetchUserData = async () => {
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/user', { 
+                const response = await fetch('/api/user', { 
                     headers: { 
                         Authorization: `Bearer ${token}`,
                         'Accept': 'application/json'
@@ -136,7 +136,7 @@ export default function SellerOrders() {
         const token = localStorage.getItem('token');
 
         try {
-            await fetch('http://127.0.0.1:8000/api/seller/order-notifications/read', {
+            await fetch('/api/seller/order-notifications/read', {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
@@ -151,7 +151,7 @@ export default function SellerOrders() {
     const fetchSellerOrders = async () => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/seller/orders', {
+            const response = await fetch('/api/seller/orders', {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const data = await response.json();
@@ -194,7 +194,7 @@ export default function SellerOrders() {
         if (!item) return;
 
         const token = localStorage.getItem('token');
-        const url = `http://127.0.0.1:8000/api/seller/orders/${item.id}`; 
+        const url = `/api/seller/orders/${item.id}`; 
         
         let statusToSend = action;
         // Khusus jika action 'dibatalkan', ubah stringnya (jika logika ini dipakai di modal lain)
@@ -246,7 +246,7 @@ export default function SellerOrders() {
         const token = localStorage.getItem('token');
         try {
             // Kita panggil API update yang sama, tapi statusnya 'canceled by seller'
-            const response = await fetch(`http://127.0.0.1:8000/api/seller/orders/${orderToReject.id}`, {
+            const response = await fetch(`/api/seller/orders/${orderToReject.id}`, {
                 method: 'PUT',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -288,7 +288,7 @@ export default function SellerOrders() {
 
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/seller/orders/${selectedOrder.id}`, {
+            const response = await fetch(`/api/seller/orders/${selectedOrder.id}`, {
                 method: 'PUT',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -321,7 +321,7 @@ export default function SellerOrders() {
 
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/seller/orders/${orderToDeleteId}`, {
+            const response = await fetch(`/api/seller/orders/${orderToDeleteId}`, {
                 method: 'DELETE',
                 headers: { 
                     'Authorization': `Bearer ${token}`,
@@ -353,7 +353,7 @@ export default function SellerOrders() {
     const getProfilePhoto = () => {
         if (user.profile_photo) {
             if (user.profile_photo.startsWith('http')) return user.profile_photo;
-            return `http://127.0.0.1:8000/storage/${user.profile_photo}`;
+            return `/storage/${user.profile_photo}`;
         }
         return null;
     };
@@ -361,16 +361,16 @@ export default function SellerOrders() {
     const getBuyerPhoto = (buyerData) => {
         if (buyerData && buyerData.profile_photo) {
             if (buyerData.profile_photo.startsWith('http')) return buyerData.profile_photo;
-            return `http://127.0.0.1:8000/storage/${buyerData.profile_photo}`;
+            return `/storage/${buyerData.profile_photo}`;
         }
         return null;
     };
 
     const getProductImage = (product) => {
         if (!product) return "https://via.placeholder.com/150";
-        if (Array.isArray(product.foto_barang) && product.foto_barang.length > 0) return `http://127.0.0.1:8000/storage/${product.foto_barang[0]}`;
+        if (Array.isArray(product.foto_barang) && product.foto_barang.length > 0) return `/storage/${product.foto_barang[0]}`;
         if (typeof product.foto_barang === 'string' && product.foto_barang) {
-            return product.foto_barang.startsWith('http') ? product.foto_barang : `http://127.0.0.1:8000/storage/${product.foto_barang}`;
+            return product.foto_barang.startsWith('http') ? product.foto_barang : `/storage/${product.foto_barang}`;
         }
         return "https://via.placeholder.com/150?text=No+Image";
     };

@@ -5,6 +5,8 @@ import iconKeranjang from './asset/keranjang.png'
 import ChatBox from './ChatBox'; 
 import SellerNavActions from './SellerNavActions';
 
+const PAYMENT_BY_AGREEMENT = 'Kesepakatan pembeli dan penjual';
+
 export default function ProductDetail() {
     const params = useParams();
     const slug = params.id || params.slug;
@@ -57,8 +59,7 @@ export default function ProductDetail() {
 
     const [checkoutForm, setCheckoutForm] = useState({
         phone: '',
-        address: '',
-        metode_pembayaran: ''
+        address: ''
     });
 
     const [editingReviewId, setEditingReviewId] = useState(null);
@@ -77,7 +78,7 @@ export default function ProductDetail() {
 
     useEffect(() => {
         if (!slug) return;
-        fetch(`http://127.0.0.1:8000/api/produk/${slug}`)
+        fetch(`/api/produk/${slug}`)
             .then(res => res.json())
             .then(data => {
                 if(data.success) {
@@ -108,7 +109,7 @@ export default function ProductDetail() {
         const fetchLatestUser = async () => {
             if(!token) return;
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/user', {
+                const response = await fetch('/api/user', {
                     headers: { Authorization: `Bearer ${token}`, 'Accept': 'application/json' }
                 });
                 const data = await response.json();
@@ -145,7 +146,7 @@ export default function ProductDetail() {
         if (isCheckoutModalOpen) {
             const token = localStorage.getItem('token');
             if (token) {
-                fetch('http://127.0.0.1:8000/api/user', {
+                fetch('/api/user', {
                     headers: { Authorization: `Bearer ${token}`, 'Accept': 'application/json' }
                 })
                 .then(res => res.json())
@@ -184,7 +185,7 @@ export default function ProductDetail() {
 
     const fetchProduct = async () => {
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/produk/${slug}`);
+            const response = await fetch(`/api/produk/${slug}`);
             const data = await response.json();
             if (data.success) {
                 setProduct(data.data);
@@ -212,7 +213,7 @@ export default function ProductDetail() {
     const handleSaveEdit = async (reviewId) => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch(`http://127.0.0.1:8000/api/ulasan/${reviewId}`, {
+            const response = await fetch(`/api/ulasan/${reviewId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -274,7 +275,7 @@ export default function ProductDetail() {
     const submitToCart = async () => {
         const token = localStorage.getItem('token');
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/keranjang', {
+            const response = await fetch('/api/keranjang', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -355,17 +356,6 @@ export default function ProductDetail() {
             return;
         }
 
-        if (!checkoutForm.metode_pembayaran) {
-            setCustomAlert({ 
-               isOpen: true, 
-               message: "Silakan pilih metode pembayaran terlebih dahulu.", 
-               type: 'error', 
-               showCancel: false,
-               confirmText: 'OK'
-           });
-           return;
-       }
-
         const token = localStorage.getItem('token');
         // Waktu Lokal
         const now = new Date();
@@ -388,12 +378,12 @@ export default function ProductDetail() {
             email_penerima: user.email || "email@example.com", 
             telepon_penerima: checkoutForm.phone,
             alamat_pengiriman: checkoutForm.address,
-            metode_pembayaran: checkoutForm.metode_pembayaran,
+            metode_pembayaran: PAYMENT_BY_AGREEMENT,
             waktu_pengiriman: formattedTime 
         };
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/api/orders', {
+            const response = await fetch('/api/orders', {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -456,7 +446,7 @@ export default function ProductDetail() {
             if (user.profile_photo.startsWith('http')) {
                 return user.profile_photo;
             }
-            return `http://127.0.0.1:8000/storage/${user.profile_photo}`;
+            return `/storage/${user.profile_photo}`;
         }
         return null;
     };
@@ -576,7 +566,7 @@ export default function ProductDetail() {
                                 <button onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="flex items-center gap-2 hover:bg-gray-100 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg transition">
                                     <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 bg-gray-200">
                                         {user.profile_photo ? (
-                                            <img src={`http://127.0.0.1:8000/storage/${user.profile_photo}`} alt="Profile" className="w-full h-full object-cover"/>
+                                            <img src={`/storage/${user.profile_photo}`} alt="Profile" className="w-full h-full object-cover"/>
                                         ) : (
                                             <div className="w-full h-full flex items-center justify-center text-sm font-bold text-gray-600">{user.name?.charAt(0).toUpperCase()}</div>
                                         )}
@@ -674,7 +664,7 @@ export default function ProductDetail() {
                                 className="relative w-full max-w-xs aspect-square bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200 mb-4 cursor-zoom-in group" // 2. Tambah cursor-zoom-in
                             >
                                 <img 
-                                    src={`http://127.0.0.1:8000/storage/${mainImage}`} 
+                                    src={`/storage/${mainImage}`} 
                                     alt={product.nama_barang} 
                                     className="w-full h-full object-cover transition duration-500 group-hover:scale-105" // 3. Efek zoom sedikit saat hover
                                     onError={(e)=>{e.target.src="https://via.placeholder.com/400"}}
@@ -691,7 +681,7 @@ export default function ProductDetail() {
                                                     w-16 h-16 rounded-lg overflow-hidden border-2 cursor-pointer transition flex-shrink-0 
                                                     ${mainImage === img ? 'border-blue-600 opacity-100 ring-2 ring-blue-100' : 'border-gray-200 opacity-60 hover:opacity-100'}`}>
                                                 <img 
-                                                    src={`http://127.0.0.1:8000/storage/${img}`} 
+                                                    src={`/storage/${img}`} 
                                                     alt={`Thumb ${index}`} 
                                                     className="w-full h-full object-cover"
                                                 />
@@ -757,7 +747,7 @@ export default function ProductDetail() {
                                     <Link to={`/profile/${product.user?.id}`} className="flex flex-row items-center gap-4 hover:opacity-80 transition cursor-pointer decoration-none group">
                                         <div className="w-12 h-12 bg-white rounded-full overflow-hidden border border-gray-200 flex-shrink-0 shadow-sm group-hover:ring-2 ring-blue-300 transition">
                                             {product.user?.profile_photo ? (
-                                                <img src={`http://127.0.0.1:8000/storage/${product.user.profile_photo}`} alt={product.user?.name} className="w-full h-full object-cover"/>
+                                                <img src={`/storage/${product.user.profile_photo}`} alt={product.user?.name} className="w-full h-full object-cover"/>
                                             ) : (
                                                 <div className="w-full h-full flex items-center justify-center text-gray-500 font-bold text-lg">{product.user?.name?.charAt(0).toUpperCase() || "P"}</div>
                                             )}
@@ -902,7 +892,7 @@ export default function ProductDetail() {
                         <div className="p-6">
                             <div className="flex gap-4 mb-4">
                                 <div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden border border-gray-200 flex-shrink-0">
-                                    <img src={`http://127.0.0.1:8000/storage/${mainImage}`} className="w-full h-full object-cover" onError={(e)=>{e.target.src="https://via.placeholder.com/150"}}/>
+                                    <img src={`/storage/${mainImage}`} className="w-full h-full object-cover" onError={(e)=>{e.target.src="https://via.placeholder.com/150"}}/>
                                 </div>
                                 <div>
                                     <h4 className="font-bold text-gray-800 line-clamp-2 leading-snug">{product.nama_barang}</h4>
@@ -976,21 +966,6 @@ export default function ProductDetail() {
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Alamat Pengiriman</label>
                                 <textarea className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none transition h-24 resize-none" placeholder="Spesifik tempat: Ruang A, Ruang B, ...." value={checkoutForm.address} onChange={(e) => setCheckoutForm({...checkoutForm, address: e.target.value})}></textarea>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Pembayaran</label>
-                                <select 
-                                    className={`w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none transition ${checkoutForm.metode_pembayaran === '' ? 'text-gray-400' : 'text-gray-800'} border-gray-300`}
-                                    value={checkoutForm.metode_pembayaran} 
-                                    onChange={(e) => setCheckoutForm({...checkoutForm, metode_pembayaran: e.target.value})}
-                                >
-                                    {/* OPSI DEFAULT (Tidak bisa dipilih kembali setelah diganti) */}
-                                    <option value="" disabled>Pilih Metode Pembayaran</option>
-                                    
-                                    <option value="COD" className="text-gray-800">COD</option>
-                                    <option value="Transfer" className="text-gray-800">Transfer Bank</option>
-                                    <option value="E-Wallet" className="text-gray-800">E-Wallet</option>
-                                </select>
                             </div>
                         </div>
                         <div className="p-6 bg-white border-t border-gray-100 flex justify-between items-center">
@@ -1104,7 +1079,7 @@ export default function ProductDetail() {
                         onClick={(e) => e.stopPropagation()} // Mencegah tutup modal saat klik area drag
                     >
                         <img 
-                            src={`http://127.0.0.1:8000/storage/${mainImage}`} 
+                            src={`/storage/${mainImage}`} 
                             className="max-w-none max-h-none transition-transform duration-100 ease-out select-none" // select-none agar gambar tidak ter-blok saat drag
                             alt="Detail Produk Full"
                             style={{ 

@@ -83,7 +83,7 @@ class RiviewController extends Controller
         }
 
         // 2. Cek Kepemilikan (Hanya pembuat ulasan yang boleh edit)
-        if ($request->user()->id !== $ulasan->user_id) {
+        if ((int) $request->user()->id !== (int) $ulasan->user_id) {
             return response()->json(['message' => 'Anda tidak berhak mengedit ulasan ini'], 403);
         }
 
